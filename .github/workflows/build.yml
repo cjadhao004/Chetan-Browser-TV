@@ -27,6 +27,11 @@ jobs:
           fi
           echo "has_project=true" >> "$GITHUB_OUTPUT"
 
+      - name: Fix literal newlines in Java strings
+        if: steps.extract.outputs.has_project == 'true'
+        run: |
+          python3 -c 'import pathlib, re; [p.write_text(re.sub(r"\"(?:\\.|[^\"\\])*\"", lambda m: m.group(0).replace("\r", "").replace("\n", "\\n"), p.read_text("utf-8")), "utf-8") for p in pathlib.Path("app/src/main/java").rglob("*.java")]'
+
       - name: Set up JDK 17
         if: steps.extract.outputs.has_project == 'true'
         uses: actions/setup-java@v4
