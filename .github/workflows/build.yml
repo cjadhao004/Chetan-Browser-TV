@@ -1,0 +1,60 @@
+name: Build Chetan Browser APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project zip if uploaded
+        id: extract
+        run: |
+          if [ ! -f build.gradle ]; then
+            ZIP_FILE=$(ls -1 *.zip 2>/dev/null | head -n 1 || true)
+            if [ -z "$ZIP_FILE" ]; then
+              echo "has_project=false" >> "$GITHUB_OUTPUT"
+              echo "Waiting for ZIP file upload to start Android APK build."
+              exit 0
+            fi
+            unzip -o "$ZIP_FILE" -d .
+          fi
+          echo "has_project=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        if: steps.extract.outputs.has_project == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        if: steps.extract.outputs.has_project == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Configure Android SDK
+        if: steps.extract.outputs.has_project == 'true'
+        run: |
+          if [ -n "$ANDROID_HOME" ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+          fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Build Debug APK
+        if: steps.extract.outputs.has_project == 'true'
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload Chetan Browser APK
+        if: steps.extract.outputs.has_project == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChetanBrowser-TV-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
